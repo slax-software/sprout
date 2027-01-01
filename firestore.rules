@@ -1,0 +1,267 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.age is int && data.age >= 13 && data.age <= 120 &&
+             data.sex is string && (data.sex in ['MALE', 'FEMALE', 'OTHER']) &&
+             data.heightCm is number && data.heightCm >= 90 && data.heightCm <= 260 &&
+             data.currentWeightKg is number && data.currentWeightKg >= 25 && data.currentWeightKg <= 400 &&
+             data.targetWeightKg is number && data.targetWeightKg >= 25 && data.targetWeightKg <= 400 &&
+             data.activityLevel is string && (data.activityLevel in ['SEDENTARY', 'LIGHT', 'MODERATE', 'VERY_ACTIVE', 'EXTRA_ACTIVE']) &&
+             data.goalType is string && (data.goalType in ['LOSE', 'MAINTAIN', 'GAIN']) &&
+             data.preferredUnit is string && (data.preferredUnit in ['METRIC', 'IMPERIAL']) &&
+             data.useCustomTargets is bool &&
+             data.calorieTarget is int && data.calorieTarget >= 800 && data.calorieTarget <= 10000 &&
+             data.proteinPct is int && data.proteinPct >= 5 && data.proteinPct <= 80 &&
+             data.carbsPct is int && data.carbsPct >= 5 && data.carbsPct <= 80 &&
+             data.fatPct is int && data.fatPct >= 5 && data.fatPct <= 80 &&
+             (data.proteinPct + data.carbsPct + data.fatPct) == 100 &&
+             data.proteinGoalG is int && data.proteinGoalG >= 10 && data.proteinGoalG <= 600 &&
+             data.carbsGoalG is int && data.carbsGoalG >= 10 && data.carbsGoalG <= 1200 &&
+             data.fatGoalG is int && data.fatGoalG >= 10 && data.fatGoalG <= 400 &&
+             (!('dailyWaterGoalMl' in data) || (data.dailyWaterGoalMl is int && data.dailyWaterGoalMl >= 500 && data.dailyWaterGoalMl <= 10000)) &&
+             data.onboardingCompleted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFoodLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidDateKey(data.dateKey) &&
+             data.mealType is string && (data.mealType in ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK']) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.servingLabel is string && data.servingLabel.size() >= 1 && data.servingLabel.size() <= 60 &&
+             data.servings is number && data.servings >= 0.05 && data.servings <= 50 &&
+             data.calories is int && data.calories >= 0 && data.calories <= 10000 &&
+             data.proteinG is number && data.proteinG >= 0 && data.proteinG <= 500 &&
+             data.carbsG is number && data.carbsG >= 0 && data.carbsG <= 1000 &&
+             data.fatG is number && data.fatG >= 0 && data.fatG <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeightLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidDateKey(data.dateKey) &&
+             data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 400 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWaterLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidDateKey(data.dateKey) &&
+             data.amountMl is int && data.amountMl >= 1 && data.amountMl <= 5000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExerciseLogEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidDateKey(data.dateKey) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && (data.category in ['CARDIO', 'STRENGTH', 'FLEXIBILITY', 'SPORTS', 'OTHER']) &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+             data.caloriesBurned is int && data.caloriesBurned >= 1 && data.caloriesBurned <= 5000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User Profile Document ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'age', 'sex', 'heightCm',
+                         'currentWeightKg', 'targetWeightKg', 'activityLevel',
+                         'goalType', 'preferredUnit', 'useCustomTargets',
+                         'calorieTarget', 'proteinPct', 'carbsPct', 'fatPct',
+                         'proteinGoalG', 'carbsGoalG', 'fatGoalG',
+                         'onboardingCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'age', 'sex', 'heightCm',
+                         'currentWeightKg', 'targetWeightKg', 'activityLevel',
+                         'goalType', 'preferredUnit', 'useCustomTargets',
+                         'calorieTarget', 'proteinPct', 'carbsPct', 'fatPct',
+                         'proteinGoalG', 'carbsGoalG', 'fatGoalG',
+                         'dailyWaterGoalMl', 'onboardingCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'age', 'sex', 'heightCm',
+                         'currentWeightKg', 'targetWeightKg', 'activityLevel',
+                         'goalType', 'preferredUnit', 'useCustomTargets',
+                         'calorieTarget', 'proteinPct', 'carbsPct', 'fatPct',
+                         'proteinGoalG', 'carbsGoalG', 'fatGoalG',
+                         'dailyWaterGoalMl', 'onboardingCompleted', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Food Log Entries Subcollection ---
+      match /foodLogs/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'mealType', 'name', 'servingLabel',
+                           'servings', 'calories', 'proteinG', 'carbsG', 'fatG',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'mealType', 'name', 'servingLabel',
+                           'servings', 'calories', 'proteinG', 'carbsG', 'fatG',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFoodLogEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidFoodLogEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateKey', 'mealType', 'name', 'servingLabel',
+                           'servings', 'calories', 'proteinG', 'carbsG', 'fatG',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // --- Weight Log Entries Subcollection ---
+      match /weightLogs/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'weightKg', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'weightKg', 'note', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWeightLogEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidWeightLogEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateKey', 'weightKg', 'note', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // --- Water Log Entries Subcollection ---
+      match /waterLogs/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'amountMl', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'amountMl', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWaterLogEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidWaterLogEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateKey', 'amountMl', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      // --- Exercise Log Entries Subcollection ---
+      match /exerciseLogs/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'name', 'category',
+                           'durationMinutes', 'caloriesBurned', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'name', 'category',
+                           'durationMinutes', 'caloriesBurned', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidExerciseLogEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidExerciseLogEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateKey', 'name', 'category',
+                           'durationMinutes', 'caloriesBurned', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Sprout</string>
+    <string name="welcome_title">Sprout</string>
+    <string name="welcome_tagline">Calm, science-backed calorie and macro tracking tailored to your body.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_progress">Progress</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_log_food">Log Food</string>
+    <string name="action_log_weight">Log Weight</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="onboarding_title">Build your daily plan</string>
+    <string name="onboarding_subtitle">We use the Mifflin-St Jeor formula with your age, weight, height, and activity to set daily calorie and macro targets.</string>
+    <string name="empty_meals_title">A fresh plate for today</string>
+    <string name="empty_meals_subtitle">Tap Log Food or use + Add on any meal section to start tracking calories and macros.</string>
+    <string name="empty_weights_title">No weight check-ins yet</string>
+    <string name="empty_weights_subtitle">Log your current weight regularly to see steady trend lines over time.</string>
+    <string name="error_generic_load">We could not load your synced data right now. Please try again.</string>
+    <string name="error_generic_save">Could not save changes. Check your connection and try again.</string>
+    <string name="action_scan_meal">Scan Meal</string>
+    <string name="scan_banner_title">Snap a photo of your plate</string>
+    <string name="scan_banner_subtitle">Take a picture and we\'ll estimate calories &amp; macros for you.</string>
+    <string name="scan_take_photo">Take a Photo</string>
+    <string name="scan_choose_photo">Choose from Photos</string>
+    <string name="scan_analyzing">Looking at your meal…</string>
+    <string name="scan_analyzing_hint">Checking the foods and portion size on your plate.</string>
+    <string name="scan_tip">Tip: Hold your phone above the plate in good light for the best estimate.</string>
+    <string name="scan_not_food_title">We didn\'t spot a meal</string>
+    <string name="scan_disclaimer">Estimates are a helpful guide — you can always adjust portion size or edit the numbers before saving.</string>
+</resources>

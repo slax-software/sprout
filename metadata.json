@@ -1,0 +1,6 @@
+{
+  "name": "Sprout",
+  "description": "An organic wellness calorie, macro, and weight tracker with personalized Mifflin-St Jeor targets, metric/imperial switching, and Google Sign-In cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
